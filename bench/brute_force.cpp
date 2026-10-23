@@ -8,6 +8,19 @@ float distancia (float* a, float* b, int d)
     return s;
 }
 
+bool leer(const string& path, vector<float>& v, int& n, int& d) 
+{
+    FILE* f = fopen(path.c_str(), "rb");
+    if(!f) return false;
+    fread(&n, 4, 1, f);
+    fread(&d, 4, 1, f);
+    v.resize(n * d);
+    fread(v.data(), sizeof(float), n * d, f);
+    fclose(f);
+    return true;
+}
+
+
 int main ()
 {
     int N = 100000;
