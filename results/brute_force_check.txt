@@ -1,0 +1,5 @@
+train = 1000000  test = 10000  d = 128
+usando N = 1000000  NQ = 100  k = 10
+tiempo total: 8.27384 s
+ms por consulta: 82.7384
+recall@10 contra neighbors.bin: 1

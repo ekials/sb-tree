@@ -1,7 +1,7 @@
 import sys, os, h5py, numpy as np
 
 src, out = sys.argv[1], sys.argv[2]
-os.makefirs (out, exist_ok = True)
+os.makedirs (out, exist_ok = True)
 f = h5py.File(src, "r")
 
 print ("camposs: ", list(f.keys()))
