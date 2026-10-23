@@ -1,4 +1,4 @@
-# Bitácora SB-Tree
+# Bitacora SB-Tree
 
 ## 2026-10-22 (jueves)
 Que hice:
