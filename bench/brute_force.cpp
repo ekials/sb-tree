@@ -20,7 +20,7 @@ int main ()
 
     cout << "solo pruebo logiquita\n";
 
-    for(int q=0; q<NQ; q++) 
+    for(int q=0; q < NQ; q++) 
    {
         vector<pair<float,int>> candidatos;
 
