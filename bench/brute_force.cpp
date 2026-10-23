@@ -21,36 +21,46 @@ bool leer(const string& path, vector<float>& v, int& n, int& d)
 }
 
 
-int main ()
+int main(int argc, char** argv) 
 {
-    int N = 100000;
-    int NQ = 1000;
-    int d = 128;
+    if(argc < 2) 
+    {
+        cout << "dame la carpeta\n";
+        return 1;
+    }
+    string dir = argv[1];
+
+    vector<float> train, test;
+    int ntr, d, nte, d2;
+
+    if(!leer(dir + "/train.bin", train, ntr, d) ||  !leer(dir + "/test.bin", test, nte, d2)) 
+    {
+        cout << "no leer bin\n";
+        return 1;
+    }
+
+    int N = min(100000, ntr);
+    int NQ = min(1000, nte);
     int k = 10;
 
-    vector <float> train(N * d);
-    vector <float>  test(NQ * d);
+    cout << "train =" << ntr << " test =" << nte << " d =" << d << endl;
 
-    cout << "solo pruebo logiquita\n";
+    auto start = chrono::steady_clock::now();
 
-    for(int q=0; q < NQ; q++) 
-   {
+    for(int q = 0; q < NQ; q++) 
+    {
         vector<pair<float,int>> candidatos;
-
         for(int i = 0; i < N; i++) 
         {
             float dist = distancia(&train[i * d], &test[q * d], d);
             candidatos.push_back({dist, i});
         }
-        sort(candidatos.begin(), candidatos.end()); 
-        if(q < 3) 
-        {
-            cout << "Query " << q << " vecinos: ";
-            for(int j = 0; j < k; j++) cout << candidatos[j].second << " ";
-            cout << endl;
-        }
+        sort(candidatos.begin(), candidatos.end());
     }
 
+    double seg = chrono::duration<double>(chrono::steady_clock::now() - start).count();
+    cout << "tiempo total: " << seg << endl;
+    cout << "ms por consulta: " << (seg / NQ) * 1000 << endl;
 
     return 0;
 }
