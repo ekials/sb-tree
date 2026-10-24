@@ -13,10 +13,9 @@ Que hice:
 - Compile y corri brute_force: con N = 1 millón y 100 consultas, recall@10 = 1 contra neighbors.bin
 - medi el tiempo de la fuerza bruta: 82.7 ms por consulta (un solo hilo)
 
-Que aprendí:
+Que aprendi¿
 - Un recall de 1 comprueba que el lector de datos y el calculo de distancias estaqn bien
 - La fuerza bruta crece lineal con N, por eso se necesitan indices
 
-Que sigue:
+Que sigue
 - Medir el baseline de HNSW con USearch (recall, latencia y memoria) con 100 mil vectores
-- Responder las preguntas de repaso de brute_force
