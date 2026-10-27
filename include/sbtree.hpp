@@ -13,7 +13,10 @@ struct Parametros
 
 struct Nodo
 {
-    int primerHijo, nroHijos, inicio, cantidad; 
+    int primerHijo = 0;
+    int nroHijos = 0;
+    int inicio = 0;
+    int cantidad = 0; 
 };
 
 struct Estadisticas 
