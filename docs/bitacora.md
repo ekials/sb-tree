@@ -19,3 +19,7 @@ Que aprendi¿
 
 Que sigue
 - Medir el baseline de HNSW con USearch (recall, latencia y memoria) con 100 mil vectores
+
+## 2026-10-25 / 26
+Que hice:
+- Implemente un poco de sbtree.h
