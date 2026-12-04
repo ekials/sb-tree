@@ -1,4 +1,7 @@
 data/
 build/
+*.hdf5
+*.fvecs
+*.ivecs
 *.bin
 .venv/
