@@ -56,7 +56,7 @@ int main(int argc, char** argv)
 {
     if (argc < 5)
     {
-        printf("faltan argumentoss\n");
+        printf("faltan argumentos\n");
         return 1;
     }
     const string datos = argv[1];
@@ -80,7 +80,7 @@ int main(int argc, char** argv)
 #else
     if (metodo != "hnsw" && metodo != "hnsw_u8")
     {
-        printf("metodo desconocidop: %s\n", metodo.c_str());
+        printf("metodo desconocido: %s\n", metodo.c_str());
         return 1;
     }
     const string nombre = "ef";
