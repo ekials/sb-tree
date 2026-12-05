@@ -20,6 +20,7 @@ bool leer_filas(const string& rutita, int filas, vector<float>& v, int& d)
         return false;
     }
     int n;
+
     if (fread(&n, 4, 1, f) != 1 || fread(&d, 4, 1, f) != 1)
     {
         fclose(f);
@@ -45,8 +46,8 @@ double mediana(vector<double> v)
 {
     sort(v.begin(), v.end());
     size_t mitad = v.size() / 2;
-    if (v.size() % 2 == 1)
-        return v[mitad];
+    if (v.size() % 2 == 1) return v[mitad];
+
     return (v[mitad - 1] + v[mitad]) / 2;
 }
 
@@ -59,7 +60,7 @@ int main(int argc, char** argv)
 {
     if (argc < 5)
     {
-        printf("faltan argumentos\n");
+        printf("faltan argumentoss\n");
         return 1;
     }
     const string datos = argv[1];
@@ -67,21 +68,24 @@ int main(int argc, char** argv)
     const string metodo = argv[3];
     const string salida = string(argv[4]) + "/";
     int N = 0;
-    if (argc > 5)
-        N = atoi(argv[5]);
+    
+    if (argc > 5)  N = atoi(argv[5]);
+    
     if (N <= 0)
     {
         N = INT_MAX;
     }
+
     int fijo = 0;
-    if (argc > 6)
-        fijo = atoi(argv[6]);
+    if (argc > 6)  fijo = atoi(argv[6]);
+
 #ifdef USEARCH_SBTREE
     if (metodo != "sbtree")
     {
         printf("este programa solo corre sbtree\n");
         return 1;
     }
+
     const string nombre = "nprobe";
     int parametro = 8;
 #else
@@ -102,6 +106,7 @@ int main(int argc, char** argv)
         printf("no se pudo leer %s/train.bin\n", datos.c_str());
         return 1;
     }
+
     N = (int)train.size() / d;
 
     vector<uint8_t> train_u8;
@@ -126,7 +131,8 @@ int main(int argc, char** argv)
     {
         swap(orden[i], orden[i + azar_entero(generador, N - i)]);
     }
-    const vector<int> consultas(orden.begin(), orden.begin() + CONSULTAS);
+
+    const vector<int> consultas(orden.begin(),orden.begin() + CONSULTAS);
     vector<int>().swap(orden);
 
     FILE* archivo = fopen((salida + "verdad_" + dataset + ".txt").c_str(), "w");
@@ -135,8 +141,10 @@ int main(int argc, char** argv)
         printf("no se pudo escribir en %s\n", salida.c_str());
         return 1;
     }
+
     vector<set<int>> verdad(CONSULTAS);
     vector<pair<double, int>> distancias(N);
+
     for (int c = 0; c < CONSULTAS; c++)
     {
         const float* q = &train[(size_t)consultas[c] * d];
@@ -151,14 +159,15 @@ int main(int argc, char** argv)
             }
             distancias[i] = {suma, i};
         }
+
         partial_sort(distancias.begin(), distancias.begin() + VECINOS, distancias.end());
+        
         for (int i = 0; i < VECINOS; i++)
         {
             verdad[c].insert(distancias[i].second);
-            if (i == 0)
-                fprintf(archivo, "%d", distancias[i].second);
-            else
-                fprintf(archivo, " %d", distancias[i].second);
+            if (i == 0) fprintf(archivo, "%d", distancias[i].second);
+           
+            else fprintf(archivo, " %d", distancias[i].second);
         }
         fprintf(archivo, "\n");
     }
@@ -184,8 +193,8 @@ int main(int argc, char** argv)
 #ifndef USEARCH_SBTREE
     auto agregar = [&](int i)
     {
-        if (en_u8)
-            return indice.add((Indice::vector_key_t)i, &train_u8[(size_t)i * d], 0);
+        if (en_u8) return indice.add((Indice::vector_key_t)i, &train_u8[(size_t)i * d], 0);
+       
         return indice.add((Indice::vector_key_t)i, &train[(size_t)i * d], 0);
     };
 #endif
@@ -196,15 +205,18 @@ int main(int argc, char** argv)
 #ifdef USEARCH_SBTREE
         auto r = indice.add((Indice::vector_key_t)i, &train[(size_t)i * d], 0);
 #else
+        
         auto r = agregar(i);
+
 #endif
-        if (!r)
+        if(!r)
         {
             printf("fallo al agregar el vector %d: %s\n", i, r.error.release());
             return 1;
         }
     }
     const double indexado = chrono::duration<double>(Reloj::now() - inicio).count();
+    
     if (indice.size() != (size_t)N)
     {
         printf("el indice tiene %zu puntos, se esperaban %d\n", indice.size(), N);
@@ -220,8 +232,7 @@ int main(int argc, char** argv)
 #ifndef USEARCH_SBTREE
     auto buscar = [&](size_t fila)
     {
-        if (en_u8)
-            return indice.search(&train_u8[fila], (size_t)VECINOS, 0);
+        if (en_u8)  return indice.search(&train_u8[fila], (size_t)VECINOS,0);
         return indice.search(&train[fila], (size_t)VECINOS, 0);
     };
 #endif
@@ -237,19 +248,22 @@ int main(int argc, char** argv)
             {
                 const size_t fila = (size_t)consultas[c] * d;
                 auto antes = Reloj::now();
-#ifdef USEARCH_SBTREE
-                auto resultado = indice.search(&train[fila], (size_t)VECINOS, 0);
-#else
+
+                #ifdef USEARCH_SBTREE
+                    auto resultado = indice.search(&train[fila], (size_t)VECINOS, 0);
+
+                #else
                 auto resultado = buscar(fila);
-#endif
+
+                #endif
                 suma += chrono::duration<double, milli>(Reloj::now() - antes).count();
+                
                 if(vez < 0)
                 {
                     vecinos[c].resize(resultado.size());
                     resultado.dump_to(vecinos[c].data());
                 }
-                if (!resultado.empty())
-                    sumidero += (long long)resultado[0].member.key;
+                if (!resultado.empty())  sumidero += (long long)resultado[0].member.key;
             }
             if (vez >= 0)
             {
@@ -258,6 +272,7 @@ int main(int argc, char** argv)
         }
         consulta = mediana(promedios);
         int aciertos = 0;
+       
         for (int c = 0; c < CONSULTAS; c++)
         {
             for (auto clave : vecinos[c])
