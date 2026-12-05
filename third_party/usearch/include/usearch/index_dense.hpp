@@ -16,7 +16,6 @@
 #endif
 
 #ifdef USEARCH_SBTREE
-// aqui incluyo mi arbol uwu
 #include "sbtree.hpp"
 #endif
 
