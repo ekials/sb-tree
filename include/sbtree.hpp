@@ -32,8 +32,6 @@ struct Nodo
 
 struct Estadisticas
 {
-    long long dist_centros = 0;
-    long long dist_vectores = 0;
     int hojas_visitadas = 0;
 };
 
@@ -238,7 +236,7 @@ struct SBTree
         return true;
     }
 
-    // insp: proyeccion estereografica
+    // insp: proyeccion estereografica (Viladomat Jasso, Entropy 2023)
     double imagen(const float* x, float* salida) const
     {
         double n2 = 0;
@@ -514,7 +512,6 @@ struct SBTree
                 dist = distancia_real(q, &centros[(size_t)j * d], d);
                 lb = max(0.0f, dist - radios[j]);
             }
-            est.dist_centros++;
             if (!podar(lb))
             {
                 cola.push({dist, lb, j});
@@ -546,7 +543,6 @@ struct SBTree
             for (int pos = nodo.inicio; pos < nodo.inicio + nodo.cantidad; pos++)
             {
                 float dist2 = usar_u8 ? distancia2_u8(q_u8.data(), &vectores_u8[(size_t)pos * d], d) : distancia2(q, &vectores[(size_t)pos * d], d);
-                est.dist_vectores++;
                 if ((int)mejores.size() < k)
                 {
                     mejores.push({dist2, pos});

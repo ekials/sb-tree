@@ -15,6 +15,11 @@
 #include <shared_mutex> // `std::shared_mutex`
 #endif
 
+#ifdef USEARCH_SBTREE
+// aqui incluyo mi arbol uwu
+#include "sbtree.hpp"
+#endif
+
 namespace unum {
 namespace usearch {
 
@@ -521,6 +526,89 @@ class index_dense_gt {
     /// @brief Mutex, controlling concurrent access to `slot_lookup_`.
     mutable shared_mutex_t slot_lookup_mutex_;
 
+#ifdef USEARCH_SBTREE
+    // aqui guardo los datos del arbol y armo construir, agregar y buscar uwu
+    struct datos_sbtree_t {
+        SBTree arbol;
+        std::vector<float> pendientes;
+        std::vector<vector_key_t> claves;
+        std::size_t esperados = 0;
+        bool construido = false;
+    };
+    mutable datos_sbtree_t sbtree_;
+
+    struct resultado_sbtree_t {
+        struct miembro_t {
+            vector_key_t key;
+        };
+        struct coincidencia_t {
+            miembro_t member;
+            distance_t distance;
+        };
+
+        std::vector<vector_key_t> claves;
+        std::vector<distance_t> distancias;
+
+        bool empty() const noexcept { return claves.empty(); }
+        std::size_t size() const noexcept { return claves.size(); }
+        coincidencia_t operator[](std::size_t i) const noexcept { return {{claves[i]}, distancias[i]}; }
+        std::size_t dump_to(vector_key_t* salida_claves) const noexcept {
+            std::copy(claves.begin(), claves.end(), salida_claves);
+            return claves.size();
+        }
+    };
+
+    void construir_sbtree_() const {
+        if (sbtree_.construido || sbtree_.claves.empty()) {
+            return;
+        }
+        auto entorno = [](const char* nombre, float defecto) {
+            const char* texto = getenv(nombre);
+            float valor = texto ? (float)atof(texto) : 0;
+            return valor > 0 ? valor : defecto;
+        };
+        Params p;
+        p.m = (int)entorno("SBTREE_M", 512);
+        p.b = (int)entorno("SBTREE_B", 32);
+        p.iter_kmeans = (int)entorno("SBTREE_ITER", 25);
+        p.rho = entorno("SBTREE_RHO", 0);
+        p.eps = entorno("SBTREE_EPS", 0);
+        p.semilla = 42;
+        sbtree_.arbol.build(sbtree_.pendientes.data(), (int)sbtree_.claves.size(), (int)dimensions(), p);
+        sbtree_.arbol.cuantizar_uint8();
+        std::vector<float>().swap(sbtree_.pendientes);
+        sbtree_.construido = true;
+    }
+
+    typename index_t::add_result_t agregar_sbtree_(vector_key_t clave, f32_t const* vector) {
+        typename index_t::add_result_t resultado;
+        if (sbtree_.construido) {
+            return resultado.failed("sbtree no admite agregar despues de construir");
+        }
+        sbtree_.pendientes.insert(sbtree_.pendientes.end(), vector, vector + dimensions());
+        sbtree_.claves.push_back(clave);
+        if (sbtree_.claves.size() == sbtree_.esperados) {
+            construir_sbtree_();
+        }
+        resultado.new_size = sbtree_.claves.size();
+        return resultado;
+    }
+
+    resultado_sbtree_t buscar_sbtree_(f32_t const* consulta, std::size_t k) const {
+        resultado_sbtree_t resultado;
+        construir_sbtree_();
+        std::size_t limite = (std::size_t)(std::numeric_limits<int>::max)();
+        int nprobe = (int)(std::min)(config_.expansion_search, limite);
+        Estadisticas est;
+        std::vector<int> ids = sbtree_.arbol.search(consulta, (int)k, nprobe, est, &resultado.distancias);
+        resultado.claves.resize(ids.size());
+        for (std::size_t i = 0; i < ids.size(); i++) {
+            resultado.claves[i] = sbtree_.claves[ids[i]];
+        }
+        return resultado;
+    }
+#endif
+
     /// @brief Ring-shaped queue of deleted entries, to be reused on future insertions.
     ring_gt<compressed_slot_t> free_keys_;
 
@@ -598,6 +686,10 @@ class index_dense_gt {
 
           available_threads_(std::move(other.available_threads_)), //
           slot_lookup_(std::move(other.slot_lookup_)),             //
+#ifdef USEARCH_SBTREE
+          // aqui muevo el arbol en el constructor uwu
+          sbtree_(std::move(other.sbtree_)),
+#endif
           free_keys_(std::move(other.free_keys_)),                 //
           free_key_(std::move(other.free_key_)) {}                 //
 
@@ -625,6 +717,10 @@ class index_dense_gt {
         std::swap(slot_lookup_, other.slot_lookup_);
         std::swap(free_keys_, other.free_keys_);
         std::swap(free_key_, other.free_key_);
+#ifdef USEARCH_SBTREE
+        // aqui intercambio el arbol en swap uwu
+        std::swap(sbtree_, other.sbtree_);
+#endif
     }
 
     ~index_dense_gt() {
@@ -706,7 +802,12 @@ class index_dense_gt {
 
     explicit operator bool() const { return typed_; }
     std::size_t connectivity() const { return typed_->connectivity(); }
+#ifdef USEARCH_SBTREE
+    // aqui integra size uwu
+    std::size_t size() const { return sbtree_.claves.size(); }
+#else
     std::size_t size() const { return typed_->size() - free_keys_.size(); }
+#endif
     std::size_t capacity() const { return typed_->capacity(); }
     std::size_t max_level() const { return typed_->max_level(); }
     index_dense_config_t const& config() const { return config_; }
@@ -823,11 +924,17 @@ class index_dense_gt {
      *  @see    `serialized_length` for the length of the binary serialized representation.
      */
     std::size_t memory_usage() const {
+#ifdef USEARCH_SBTREE
+        // aqui integra memory_usage uwu
+        SBTree const& arbol = sbtree_.arbol;
+        return sbtree_.pendientes.capacity() * sizeof(float) + sbtree_.claves.capacity() * sizeof(vector_key_t) + arbol.vectores.capacity() * sizeof(float) + arbol.vectores_u8.capacity() + arbol.ids.capacity() * sizeof(int) + arbol.nodos.capacity() * sizeof(Nodo) + arbol.centros.capacity() * sizeof(float) + arbol.radios.capacity() * sizeof(float) + (arbol.mu.capacity() + arbol.normas2.capacity() + arbol.centros_esf.capacity() + arbol.radios_esf.capacity()) * sizeof(float);
+#else
         return                                          //
             typed_->memory_usage(0) +                   //
             typed_->tape_allocator().total_wasted() +   //
             typed_->tape_allocator().total_reserved() + //
             vectors_tape_allocator_.total_allocated();
+#endif
     }
 
     /**
@@ -870,7 +977,12 @@ class index_dense_gt {
 
     // clang-format off
     add_result_t add(vector_key_t key, f64_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.f64); }
+#ifdef USEARCH_SBTREE
+    // aqui integra add uwu
+    add_result_t add(vector_key_t key, f32_t const* vector, std::size_t = any_thread(), bool = true) { return agregar_sbtree_(key, vector); }
+#else
     add_result_t add(vector_key_t key, f32_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.f32); }
+#endif
     add_result_t add(vector_key_t key, bf16_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.bf16); }
     add_result_t add(vector_key_t key, f16_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.f16); }
     add_result_t add(vector_key_t key, e5m2_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.e5m2); }
@@ -882,7 +994,12 @@ class index_dense_gt {
     add_result_t add(vector_key_t key, b1x8_t const* vector, std::size_t thread = any_thread(), bool copy_vector = true) { return add_(key, vector, thread, copy_vector, casts_.from.b1x8); }
 
     search_result_t search(f64_t const* vector, std::size_t wanted, std::size_t thread = any_thread(), bool exact = false) const { return search_(vector, wanted, dummy_predicate_t {}, thread, exact, casts_.from.f64); }
+#ifdef USEARCH_SBTREE
+    // aqui integra search uwu
+    resultado_sbtree_t search(f32_t const* vector, std::size_t wanted, std::size_t = any_thread(), bool = false) const { return buscar_sbtree_(vector, wanted); }
+#else
     search_result_t search(f32_t const* vector, std::size_t wanted, std::size_t thread = any_thread(), bool exact = false) const { return search_(vector, wanted, dummy_predicate_t {}, thread, exact, casts_.from.f32); }
+#endif
     search_result_t search(bf16_t const* vector, std::size_t wanted, std::size_t thread = any_thread(), bool exact = false) const { return search_(vector, wanted, dummy_predicate_t {}, thread, exact, casts_.from.bf16); }
     search_result_t search(f16_t const* vector, std::size_t wanted, std::size_t thread = any_thread(), bool exact = false) const { return search_(vector, wanted, dummy_predicate_t {}, thread, exact, casts_.from.f16); }
     search_result_t search(e5m2_t const* vector, std::size_t wanted, std::size_t thread = any_thread(), bool exact = false) const { return search_(vector, wanted, dummy_predicate_t {}, thread, exact, casts_.from.e5m2); }
@@ -1096,8 +1213,17 @@ class index_dense_gt {
     }
 
     void reserve(index_limits_t limits) {
+#ifdef USEARCH_SBTREE
+        // aqui integra reserve uwu
+        sbtree_.esperados = limits.members;
+        if (!sbtree_.construido) {
+            sbtree_.pendientes.reserve(limits.members * dimensions());
+            sbtree_.claves.reserve(limits.members);
+        }
+#else
         if (!try_reserve(limits))
             usearch_raise_runtime_error("failed to reserve memory");
+#endif
     }
 
     /**
@@ -1642,6 +1768,10 @@ class index_dense_gt {
      *          If an error occurred during the removal operation, `result.error` will contain an error message.
      */
     labeling_result_t remove(vector_key_t key) {
+#ifdef USEARCH_SBTREE
+        // aqui integra remove uwu
+        return labeling_result_t{}.failed("sbtree no admite borrar");
+#else
         usearch_assert_m(config().enable_key_lookups, "Key lookups are disabled");
         labeling_result_t result;
         if (typed_->is_immutable())
@@ -1673,6 +1803,7 @@ class index_dense_gt {
         usearch_assert_m(free_keys_.size() == free_count_old + matching_count, "Free keys count mismatch");
 
         return result;
+#endif
     }
 
     /**
