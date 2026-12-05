@@ -1788,42 +1788,42 @@ class index_dense_gt {
      *          If an error occurred during the removal operation, `result.error` will contain an error message.
      */
     labeling_result_t remove(vector_key_t key) {
-#ifdef USEARCH_SBTREE
-        // aqui integra remove uwu
-        return labeling_result_t{}.failed("sbtree no admite borrar");
-#else
-        usearch_assert_m(config().enable_key_lookups, "Key lookups are disabled");
-        labeling_result_t result;
-        if (typed_->is_immutable())
-            return result.failed("Can't remove from an immutable index");
 
-        unique_lock_t lookup_lock(slot_lookup_mutex_);
-        auto matching_slots = slot_lookup_.equal_range(key_and_slot_t::any_slot(key));
-        if (matching_slots.first == matching_slots.second)
+    #ifdef USEARCH_SBTREE
+            return labeling_result_t{}.failed("sbtree no admite borrar");
+    #else
+            usearch_assert_m(config().enable_key_lookups, "Key lookups are disabled");
+            labeling_result_t result;
+            if (typed_->is_immutable())
+                return result.failed("Can't remove from an immutable index");
+
+            unique_lock_t lookup_lock(slot_lookup_mutex_);
+            auto matching_slots = slot_lookup_.equal_range(key_and_slot_t::any_slot(key));
+            if (matching_slots.first == matching_slots.second)
+                return result;
+
+            // Grow the removed entries ring, if needed
+            std::size_t matching_count = std::distance(matching_slots.first, matching_slots.second);
+            std::unique_lock<std::mutex> free_lock(free_keys_mutex_);
+            std::size_t free_count_old = free_keys_.size();
+            if (!free_keys_.reserve(free_count_old + matching_count))
+                return result.failed("Can't allocate memory for a free-list");
+
+            // A removed entry would be:
+            // - present in `free_keys_`
+            // - missing in the `slot_lookup_`
+            // - marked in the `typed_` index with a `free_key_`
+            for (auto slots_it = matching_slots.first; slots_it != matching_slots.second; ++slots_it) {
+                compressed_slot_t slot = (*slots_it).slot;
+                free_keys_.push(slot);
+                typed_->at(slot).key = free_key_;
+            }
+            slot_lookup_.erase(key);
+            result.completed = matching_count;
+            usearch_assert_m(free_keys_.size() == free_count_old + matching_count, "Free keys count mismatch");
+
             return result;
-
-        // Grow the removed entries ring, if needed
-        std::size_t matching_count = std::distance(matching_slots.first, matching_slots.second);
-        std::unique_lock<std::mutex> free_lock(free_keys_mutex_);
-        std::size_t free_count_old = free_keys_.size();
-        if (!free_keys_.reserve(free_count_old + matching_count))
-            return result.failed("Can't allocate memory for a free-list");
-
-        // A removed entry would be:
-        // - present in `free_keys_`
-        // - missing in the `slot_lookup_`
-        // - marked in the `typed_` index with a `free_key_`
-        for (auto slots_it = matching_slots.first; slots_it != matching_slots.second; ++slots_it) {
-            compressed_slot_t slot = (*slots_it).slot;
-            free_keys_.push(slot);
-            typed_->at(slot).key = free_key_;
-        }
-        slot_lookup_.erase(key);
-        result.completed = matching_count;
-        usearch_assert_m(free_keys_.size() == free_count_old + matching_count, "Free keys count mismatch");
-
-        return result;
-#endif
+    #endif
     }
 
     /**
