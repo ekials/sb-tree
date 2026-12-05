@@ -684,8 +684,8 @@ class index_dense_gt {
 
           available_threads_(std::move(other.available_threads_)), //
           slot_lookup_(std::move(other.slot_lookup_)),             //
+          
 #ifdef USEARCH_SBTREE
-          // aqui muevo el arbol en el constructor uwu
           sbtree_(std::move(other.sbtree_)),
 #endif
           free_keys_(std::move(other.free_keys_)),                 //
