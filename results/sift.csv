@@ -1,0 +1,4 @@
+metodo,parametro,recall_at_50,indexado_s,consulta_ms,memoria_mb
+hnsw,ef=74,0.9516,926.213,0.67998,759.63
+hnsw_u8,ef=74,0.9516,445.981,0.26981,503.63
+sbtree,nprobe=545,0.9528,202.824,0.76926,638.42
