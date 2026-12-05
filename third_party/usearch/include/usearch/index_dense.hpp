@@ -684,7 +684,7 @@ class index_dense_gt {
 
           available_threads_(std::move(other.available_threads_)), //
           slot_lookup_(std::move(other.slot_lookup_)),             //
-          
+
 #ifdef USEARCH_SBTREE
           sbtree_(std::move(other.sbtree_)),
 #endif
@@ -715,10 +715,11 @@ class index_dense_gt {
         std::swap(slot_lookup_, other.slot_lookup_);
         std::swap(free_keys_, other.free_keys_);
         std::swap(free_key_, other.free_key_);
+
 #ifdef USEARCH_SBTREE
-        // aqui intercambio el arbol en swap uwu
         std::swap(sbtree_, other.sbtree_);
 #endif
+
     }
 
     ~index_dense_gt() {
