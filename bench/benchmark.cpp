@@ -26,8 +26,9 @@ bool leer_filas(const string& rutita, int filas, vector<float>& v, int& d)
         return false;
     }
     filas = min(filas, n);
-    v.resize((size_t)filas * d);
+    v.resize((size_t) filas *d);
     size_t leidos = fread(v.data(), sizeof(float), v.size(), f);
+
     fclose(f);
     return leidos == v.size();
 }
@@ -44,7 +45,9 @@ double mediana(vector<double> v)
 {
     sort(v.begin(), v.end());
     size_t mitad = v.size() / 2;
-    return v.size() % 2 ? v[mitad] : (v[mitad - 1] + v[mitad]) / 2;
+    if (v.size() % 2 == 1)
+        return v[mitad];
+    return (v[mitad - 1] + v[mitad]) / 2;
 }
 
 int siguiente(int v)
@@ -56,19 +59,23 @@ int main(int argc, char** argv)
 {
     if (argc < 5)
     {
-        printf("faltan argumentoss\n");
+        printf("faltan argumentos\n");
         return 1;
     }
     const string datos = argv[1];
     const string dataset = argv[2];
     const string metodo = argv[3];
     const string salida = string(argv[4]) + "/";
-    int N = argc > 5 ? atoi(argv[5]) : 0;
+    int N = 0;
+    if (argc > 5)
+        N = atoi(argv[5]);
     if (N <= 0)
     {
         N = INT_MAX;
     }
-    const int fijo = argc > 6 ? atoi(argv[6]) : 0;
+    int fijo = 0;
+    if (argc > 6)
+        fijo = atoi(argv[6]);
 #ifdef USEARCH_SBTREE
     if (metodo != "sbtree")
     {
@@ -80,7 +87,7 @@ int main(int argc, char** argv)
 #else
     if (metodo != "hnsw" && metodo != "hnsw_u8")
     {
-        printf("metodo desconocidop: %s\n", metodo.c_str());
+        printf("metodo desconocido: %s\n", metodo.c_str());
         return 1;
     }
     const string nombre = "ef";
@@ -109,11 +116,12 @@ int main(int argc, char** argv)
     }
 
     vector<int> orden(N);
-    for (int i = 0; i < N; i++)
+    for(int i = 0; i < N; i++)
     {
         orden[i] = i;
     }
     mt19937_64 generador(SEMILLA);
+
     for (int i = 0; i < CONSULTAS; i++)
     {
         swap(orden[i], orden[i + azar_entero(generador, N - i)]);
@@ -147,7 +155,10 @@ int main(int argc, char** argv)
         for (int i = 0; i < VECINOS; i++)
         {
             verdad[c].insert(distancias[i].second);
-            fprintf(archivo, i ? " %d" : "%d", distancias[i].second);
+            if (i == 0)
+                fprintf(archivo, "%d", distancias[i].second);
+            else
+                fprintf(archivo, " %d", distancias[i].second);
         }
         fprintf(archivo, "\n");
     }
@@ -155,7 +166,10 @@ int main(int argc, char** argv)
     vector<pair<double, int>>().swap(distancias);
 
     using namespace unum::usearch;
-    metric_punned_t metrica((size_t)d, metric_kind_t::l2sq_k, en_u8 ? scalar_kind_t::u8_k : scalar_kind_t::f32_k);
+    scalar_kind_t tipo = scalar_kind_t::f32_k;
+    if (en_u8)
+        tipo = scalar_kind_t::u8_k;
+    metric_punned_t metrica((size_t)d, metric_kind_t::l2sq_k, tipo);
     index_dense_config_t configuracion;
     configuracion.validate();
     auto estado = Indice::make(metrica, configuracion);
@@ -167,13 +181,22 @@ int main(int argc, char** argv)
     Indice indice = move(estado.index);
     indice.reserve(index_limits_t((size_t)N, 1));
 
+#ifndef USEARCH_SBTREE
+    auto agregar = [&](int i)
+    {
+        if (en_u8)
+            return indice.add((Indice::vector_key_t)i, &train_u8[(size_t)i * d], 0);
+        return indice.add((Indice::vector_key_t)i, &train[(size_t)i * d], 0);
+    };
+#endif
+
     auto inicio = Reloj::now();
     for (int i = 0; i < N; i++)
     {
 #ifdef USEARCH_SBTREE
         auto r = indice.add((Indice::vector_key_t)i, &train[(size_t)i * d], 0);
 #else
-        auto r = en_u8 ? indice.add((Indice::vector_key_t)i, &train_u8[(size_t)i * d], 0) : indice.add((Indice::vector_key_t)i, &train[(size_t)i * d], 0);
+        auto r = agregar(i);
 #endif
         if (!r)
         {
@@ -194,6 +217,15 @@ int main(int argc, char** argv)
     double recall = 0;
     double consulta = 0;
 
+#ifndef USEARCH_SBTREE
+    auto buscar = [&](size_t fila)
+    {
+        if (en_u8)
+            return indice.search(&train_u8[fila], (size_t)VECINOS, 0);
+        return indice.search(&train[fila], (size_t)VECINOS, 0);
+    };
+#endif
+
     auto evaluar = [&](int valor)
     {
         indice.change_expansion_search((size_t)valor);
@@ -205,19 +237,19 @@ int main(int argc, char** argv)
             {
                 const size_t fila = (size_t)consultas[c] * d;
                 auto antes = Reloj::now();
-                
 #ifdef USEARCH_SBTREE
                 auto resultado = indice.search(&train[fila], (size_t)VECINOS, 0);
 #else
-                auto resultado = en_u8 ? indice.search(&train_u8[fila], (size_t)VECINOS, 0) : indice.search(&train[fila], (size_t)VECINOS, 0);
+                auto resultado = buscar(fila);
 #endif
                 suma += chrono::duration<double, milli>(Reloj::now() - antes).count();
-                if (vez < 0)
+                if(vez < 0)
                 {
                     vecinos[c].resize(resultado.size());
                     resultado.dump_to(vecinos[c].data());
                 }
-                sumidero += resultado.empty() ? 0 : (long long)resultado[0].member.key;
+                if (!resultado.empty())
+                    sumidero += (long long)resultado[0].member.key;
             }
             if (vez >= 0)
             {
@@ -243,8 +275,8 @@ int main(int argc, char** argv)
     }
     else
     {
-        evaluar(parametro);
-        while (recall < META && siguiente(parametro) <= N)
+        evaluar (parametro);
+        while (recall< META && siguiente(parametro) <= N)
         {
             parametro = siguiente(parametro);
             evaluar(parametro);
@@ -256,7 +288,10 @@ int main(int argc, char** argv)
     {
         for (size_t i = 0; i < vecinos[c].size(); i++)
         {
-            fprintf(archivo, i ? " %d" : "%d", (int)vecinos[c][i]);
+            if (i == 0) fprintf(archivo, "%d", (int)vecinos[c][i]);
+
+            else fprintf(archivo, " %d", (int)vecinos[c][i]);
+
         }
         fprintf(archivo, "\n");
     }
