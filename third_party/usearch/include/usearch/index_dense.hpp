@@ -526,7 +526,6 @@ class index_dense_gt {
     mutable shared_mutex_t slot_lookup_mutex_;
 
 #ifdef USEARCH_SBTREE
-    // aqui guardo los datos del arbol y armo construir, agregar y buscar uwu
     struct datos_sbtree_t {
         SBTree arbol;
         std::vector<float> pendientes;
