@@ -1,18 +1,20 @@
 import sys, os, h5py, numpy as np
 
-src, out = sys.argv[1], sys.argv[2]
-os.makedirs (out, exist_ok = True)
-f = h5py.File(src, "r")
+rigen = sys.argv[1]
+destino = sys.argv[2]
+normalizar = len(sys.argv) > 3 and sys.argv[3] == "normalizar"
 
-print ("camposs: ", list(f.keys()))
+os.makedirs (destino, exist_ok = True)
+archivo = h5py.File(origen, "r")
+a = np.asarray(archivo["train"], dtype=np.float32)
+archivo.close()
 
-def save (name, dtype):
-    a = np.asarray(f[name], dtype = dtype)
-    with open(f"{out}/{name}.bin", "wb") as g:
-        np.array(a.shape, dtype = np.int32).tofile(g)
-        a.tofile(g)
-    print(name, a.shape)
-
-save("train", np.float32)
-save("test", np.float32)
-save("neighbors", np.int32)
+if normalizar:
+    normas = np.linalg.norm(a.astype(np.float64), axis=1)
+    normas[normas == 0] = 1.0
+    a = (a / normas[:, None]).astype(np.float32)
+    
+with open(f"{destino}/train.bin", "wb") as g:
+    np.array(a.shape, dtype=np.int32).tofile(g)
+    a.tofile(g)
+print("train", a.shape)
