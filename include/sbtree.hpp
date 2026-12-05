@@ -17,6 +17,8 @@ struct Params
     uint64_t semilla = 42;
     float rho = 0;
     float eps = 0;
+    bool kmeans_esferico = false;
+    bool orden_lb = false;
     // mio
     bool hojas_uint8 = false;
 };
@@ -88,7 +90,7 @@ inline double azar_real(mt19937_64& rng)
 }
 
 // mio
-inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, int b, int iter_kmeans, uint64_t semilla, vector<float>& centros)
+inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, int b, int iter_kmeans, uint64_t semilla, vector<float>& centros, float radio = 0)
 {
     int n = (int)grupo.size();
     b = min(b, n);
@@ -188,6 +190,25 @@ inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, i
                 {
                     centros[(size_t)j * d + k] = (float)(suma[(size_t)j * d + k] / cuenta[j]);
                 }
+                if (radio >0)
+                {
+                    double norma = 0;
+                    for (int k = 0; k < d; k++)
+                    {
+                        norma += (double)centros[(size_t)j * d + k] * centros[(size_t)j * d + k];
+                    }
+
+                    norma = sqrt(norma);
+                    
+                    if(norma > 0)
+                    {
+                        for (int k = 0; k < d; k++)
+                        {
+                            centros[(size_t)j * d + k] = (float)(centros[(size_t)j * d + k] * radio / norma);
+                        }
+                    }
+
+                }
             }
             else
             {
@@ -259,6 +280,48 @@ struct SBTree
         }
         salida[d] = (float)(radio_esfera * (n2 - r2) / den);
         return n2;
+    }
+
+    float imagenes_esfera(const float* datos, vector<float>& imagenes)
+    {
+        int de = d + 1;
+        vector<double> suma(d, 0.0);
+        for (int i = 0; i < N; i++)
+        {
+            for (int k = 0; k < d; k++)
+            {
+                suma[k] += datos[(size_t)i * d + k];
+            }
+        }
+        mu.resize(d);
+        for (int k = 0; k < d; k++)
+        {
+            mu[k] = (float)(suma[k] / N);
+        }
+        double suma_n2 = 0;
+        for (int i= 0; i < N; i++)
+        {
+            for(int k = 0; k < d; k++)
+            {
+                double t =(double)datos[(size_t)i * d + k] - mu[k];
+                suma_n2 += t * t;
+            }
+        }
+        double sigma = sqrt(suma_n2 / N);
+        if (sigma <= 0)
+        {
+            sigma =1;
+        }
+        
+        radio_esfera = (float)(p.rho * sigma);
+        imagenes.resize((size_t)N * de);
+        
+        for (int i = 0; i < N; i++)
+        {
+            imagen(datos + (size_t)i * d, &imagenes[(size_t)i * de]);
+        }
+
+        return radio_esfera;
     }
 
     void proyectar()
@@ -385,6 +448,19 @@ struct SBTree
 
         vector<double> suma(d);
         vector<float> centros_kmeans;
+        vector<float> imagenes;
+        float radio_kmeans = 0;
+        if (p.rho > 0 && p.kmeans_esferico)
+        {
+            radio_kmeans = imagenes_esfera(datos, imagenes);
+        }
+        int dk =d;
+
+        if (radio_kmeans > 0)
+        {
+            dk = d + 1;
+        }
+
         for (size_t i = 0; i < nodos.size(); i++)
         {
             Nodo nodo = nodos[i];
@@ -419,8 +495,18 @@ struct SBTree
             }
 
             vector<int> grupo(tramo, tramo + nodo.cantidad);
-            vector<int> asignacion = kmeans(datos, d, grupo, p.b, p.iter_kmeans, p.semilla + i, centros_kmeans);
-            int b_real = (int)centros_kmeans.size() / d;
+            vector<int> asignacion;
+            if (radio_kmeans > 0)
+            {
+                asignacion = kmeans(imagenes.data(), dk, grupo, p.b, p.iter_kmeans, p.semilla + i, centros_kmeans, radio_kmeans);
+            }
+            else
+            {
+                asignacion = kmeans(datos, d, grupo, p.b, p.iter_kmeans, p.semilla + i, centros_kmeans);
+            }
+
+            int b_real = (int)centros_kmeans.size() / dk;
+
             vector<int> cuenta(b_real, 0);
             for (int a : asignacion)
             {
@@ -537,16 +623,22 @@ struct SBTree
                 lb = max(0.0f, dist - radios[j]);
             }
 
+            float clave = dist;
+            if (p.orden_lb)
+            {
+                clave = lb;
+            }
+            
             if (!podar(lb))
             {
-                cola.push({dist, lb, j});
+                cola.push({clave, lb, j});
             }
         };
 
         agregar(0);
         while (!cola.empty())
         {
-            auto [dist, lb, j] = cola.top();
+            auto [clave, lb, j] = cola.top();
             cola.pop();
             if (podar(lb))
             {
