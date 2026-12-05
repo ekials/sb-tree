@@ -571,6 +571,10 @@ class index_dense_gt {
         p.iter_kmeans = (int)entorno("SBTREE_ITER", 25);
         p.rho = entorno("SBTREE_RHO", 0);
         p.eps = entorno("SBTREE_EPS", 0);
+        
+        p.kmeans_esferico = entorno("SBTREE_KMEANS_ESF", 0) > 0;
+        p.orden_lb = entorno("SBTREE_ORDEN_LB", 0) > 0;
+
         p.semilla = 42;
         sbtree_.arbol.build(sbtree_.pendientes.data(), (int)sbtree_.claves.size(), (int)dimensions(), p);
         sbtree_.arbol.cuantizar_uint8();
