@@ -1,0 +1,2 @@
+metodo,parametro,recall_at_50,indexado_s,consulta_ms,memoria_mb
+sbtree,nprobe=799,0.9508,34.629,0.67357,133.91
