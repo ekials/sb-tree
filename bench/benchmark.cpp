@@ -193,6 +193,7 @@ int main(int argc, char** argv)
     volatile long long sumidero = 0;
     double recall = 0;
     double consulta = 0;
+
     auto evaluar = [&](int valor)
     {
         indice.change_expansion_search((size_t)valor);
@@ -204,6 +205,7 @@ int main(int argc, char** argv)
             {
                 const size_t fila = (size_t)consultas[c] * d;
                 auto antes = Reloj::now();
+                
 #ifdef USEARCH_SBTREE
                 auto resultado = indice.search(&train[fila], (size_t)VECINOS, 0);
 #else

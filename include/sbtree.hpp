@@ -51,7 +51,7 @@ inline float distancia_real(const float* a, const float* b, int d)
     return sqrt(distancia2(a, b, d));
 }
 
-// mio
+// miop
 inline float distancia2_u8(const uint8_t* a, const uint8_t* b, int d)
 {
     int s = 0;
@@ -95,7 +95,7 @@ inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, i
     mt19937_64 rng(semilla);
     centros.assign((size_t)b * d, 0.0f);
     vector<int> asignacion(n, 0);
-    if (b <= 0)
+    if(b <= 0)
     {
         return asignacion;
     }
@@ -117,13 +117,16 @@ inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, i
         {
             break;
         }
-        if (total <= 0)
+
+        if(total <= 0)
         {
             elegido = azar_entero(rng, n);
             continue;
         }
+
         double objetivo = azar_real(rng) * total, acumulado = 0;
         elegido = n - 1;
+
         for (int i = 0; i < n; i++)
         {
             acumulado += mejor[i];
@@ -154,17 +157,20 @@ inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, i
                     mejor_j = j;
                 }
             }
+
             if (it == 0 || asignacion[i] != mejor_j)
             {
                 cambio = true;
             }
+
             asignacion[i] = mejor_j;
             dist_al_centro[i] = mejor_dist;
         }
 
         fill(suma.begin(), suma.end(), 0.0);
         fill(cuenta.begin(), cuenta.end(), 0);
-        for (int i = 0; i < n; i++)
+
+        for(int i = 0; i < n; i++)
         {
             cuenta[asignacion[i]]++;
             for (int k = 0; k < d; k++)
@@ -236,7 +242,7 @@ struct SBTree
         return true;
     }
 
-    // insp: proyeccion estereografica (Viladomat Jasso, Entropy 2023)
+    // insp: proyeccion estereografica 
     double imagen(const float* x, float* salida) const
     {
         double n2 = 0;
@@ -270,8 +276,11 @@ struct SBTree
         {
             mu[k] = (float)(suma[k] / N);
         }
+        
         normas2.resize(N);
         double suma_n2 = 0;
+
+
         for (int i = 0; i < N; i++)
         {
             double n2 = 0;
@@ -283,16 +292,20 @@ struct SBTree
             normas2[i] = (float)n2;
             suma_n2 += n2;
         }
+        
         double sigma = sqrt(suma_n2 / N);
+
         if (sigma <= 0)
         {
             sigma = 1;
         }
+
         radio_esfera = (float)(p.rho * sigma);
 
         centros_esf.assign(nodos.size() * de, 0.0f);
         radios_esf.assign(nodos.size(), 0.0f);
         vector<float> img(de);
+
         for (size_t j = 0; j < nodos.size(); j++)
         {
             const Nodo& nodo = nodos[j];
@@ -305,15 +318,17 @@ struct SBTree
                     suma[k] += img[k];
                 }
             }
+
             double norma = 0;
             for (int k = 0; k < de; k++)
             {
                 suma[k] /= nodo.cantidad;
                 norma += suma[k] * suma[k];
             }
+
             norma = sqrt(norma);
             float* c = &centros_esf[j * de];
-            if (norma > 0)
+            if(norma > 0)
             {
                 for (int k = 0; k < de; k++)
                 {
@@ -411,13 +426,16 @@ struct SBTree
                 cuenta[a]++;
             }
             int no_vacios = 0;
+
             for (int c : cuenta)
             {
                 if (c > 0)
                 {
                     no_vacios++;
                 }
+
             }
+
             if (no_vacios < 2)
             {
                 continue;
@@ -428,7 +446,9 @@ struct SBTree
             {
                 desde[j] = desde[j - 1] + cuenta[j - 1];
             }
+
             vector<int> posicion = desde;
+
             for (int t = 0; t < nodo.cantidad; t++)
             {
                 ids[nodo.inicio + posicion[asignacion[t]]++] = grupo[t];
@@ -452,7 +472,7 @@ struct SBTree
         }
 
         vectores.resize((size_t)N * d);
-        for (int i = 0; i < N; i++)
+        for(int i = 0; i < N; i++)
         {
             copy(datos + (size_t)ids[i] * d, datos + (size_t)(ids[i] + 1) * d, vectores.begin() + (size_t)i * d);
         }
@@ -470,6 +490,7 @@ struct SBTree
         {
             distancias->clear();
         }
+
         k = min(k, N);
         if (k <= 0 || nodos.empty())
         {
@@ -512,6 +533,7 @@ struct SBTree
                 dist = distancia_real(q, &centros[(size_t)j * d], d);
                 lb = max(0.0f, dist - radios[j]);
             }
+
             if (!podar(lb))
             {
                 cola.push({dist, lb, j});
@@ -528,6 +550,7 @@ struct SBTree
                 continue;
             }
             const Nodo& nodo = nodos[j];
+            
             if (nodo.n_hijos > 0)
             {
                 for (int h = nodo.primer_hijo; h < nodo.primer_hijo + nodo.n_hijos; h++)
@@ -536,22 +559,26 @@ struct SBTree
                 }
                 continue;
             }
+
             if (est.hojas_visitadas >= nprobe)
             {
                 break;
             }
-            for (int pos = nodo.inicio; pos < nodo.inicio + nodo.cantidad; pos++)
+
+            for (int pos = nodo.inicio; pos < nodo.inicio + nodo.cantidad;pos++)
             {
                 float dist2 = usar_u8 ? distancia2_u8(q_u8.data(), &vectores_u8[(size_t)pos * d], d) : distancia2(q, &vectores[(size_t)pos * d], d);
                 if ((int)mejores.size() < k)
                 {
                     mejores.push({dist2, pos});
                 }
+
                 else if (dist2 < mejores.top().first)
                 {
                     mejores.pop();
                     mejores.push({dist2, pos});
                 }
+
                 if (esf)
                 {
                     float cuerda2 = (float)(4.0 * r2 * r2 * dist2 / ((q_n2 + r2) * ((double)normas2[pos] + r2)));
@@ -574,6 +601,7 @@ struct SBTree
         {
             distancias->resize(mejores.size());
         }
+
         for (int i = (int)resultado.size() - 1; i >= 0; i--)
         {
             if (distancias)
@@ -583,6 +611,7 @@ struct SBTree
             resultado[i] = ids[mejores.top().second];
             mejores.pop();
         }
+        
         return resultado;
     }
 };
