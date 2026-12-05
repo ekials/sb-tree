@@ -812,7 +812,7 @@ class index_dense_gt {
 
     std::size_t capacity() const { return typed_->capacity(); }
     std::size_t max_level() const { return typed_->max_level(); }
-    
+
     index_dense_config_t const& config() const { return config_; }
     index_limits_t const& limits() const { return typed_->limits(); }
 
@@ -932,17 +932,18 @@ class index_dense_gt {
      *  @see    `serialized_length` for the length of the binary serialized representation.
      */
     std::size_t memory_usage() const {
-#ifdef USEARCH_SBTREE
-        // aqui integra memory_usage uwu
-        SBTree const& arbol = sbtree_.arbol;
-        return sbtree_.pendientes.capacity() * sizeof(float) + sbtree_.claves.capacity() * sizeof(vector_key_t) + arbol.vectores.capacity() * sizeof(float) + arbol.vectores_u8.capacity() + arbol.ids.capacity() * sizeof(int) + arbol.nodos.capacity() * sizeof(Nodo) + arbol.centros.capacity() * sizeof(float) + arbol.radios.capacity() * sizeof(float) + (arbol.mu.capacity() + arbol.normas2.capacity() + arbol.centros_esf.capacity() + arbol.radios_esf.capacity()) * sizeof(float);
-#else
-        return                                          //
-            typed_->memory_usage(0) +                   //
-            typed_->tape_allocator().total_wasted() +   //
-            typed_->tape_allocator().total_reserved() + //
-            vectors_tape_allocator_.total_allocated();
-#endif
+
+        #ifdef USEARCH_SBTREE
+                
+                SBTree const& arbol = sbtree_.arbol;
+                return sbtree_.pendientes.capacity() * sizeof(float) + sbtree_.claves.capacity() * sizeof(vector_key_t) + arbol.vectores.capacity() * sizeof(float) + arbol.vectores_u8.capacity() + arbol.ids.capacity() * sizeof(int) + arbol.nodos.capacity() * sizeof(Nodo) + arbol.centros.capacity() * sizeof(float) + arbol.radios.capacity() * sizeof(float) + (arbol.mu.capacity() + arbol.normas2.capacity() + arbol.centros_esf.capacity() + arbol.radios_esf.capacity()) * sizeof(float);
+        #else
+                return                                          //
+                    typed_->memory_usage(0) +                   //
+                    typed_->tape_allocator().total_wasted() +   //
+                    typed_->tape_allocator().total_reserved() + //
+                    vectors_tape_allocator_.total_allocated();
+        #endif
     }
 
     /**
