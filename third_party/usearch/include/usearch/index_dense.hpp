@@ -1233,17 +1233,17 @@ class index_dense_gt {
     }
 
     void reserve(index_limits_t limits) {
-#ifdef USEARCH_SBTREE
-        // aqui integra reserve uwu
-        sbtree_.esperados = limits.members;
-        if (!sbtree_.construido) {
-            sbtree_.pendientes.reserve(limits.members * dimensions());
-            sbtree_.claves.reserve(limits.members);
-        }
-#else
-        if (!try_reserve(limits))
-            usearch_raise_runtime_error("failed to reserve memory");
-#endif
+        #ifdef USEARCH_SBTREE
+
+                sbtree_.esperados = limits.members;
+                if (!sbtree_.construido) {
+                    sbtree_.pendientes.reserve(limits.members * dimensions());
+                    sbtree_.claves.reserve(limits.members);
+                }
+        #else
+                if (!try_reserve(limits))
+                    usearch_raise_runtime_error("failed to reserve memory");
+        #endif
     }
 
     /**
