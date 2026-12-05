@@ -68,7 +68,7 @@ inline bool a_uint8_exacto(const float* x, int d, uint8_t* salida)
     for (int i = 0; i < d; i++)
     {
         float v = x[i];
-        if (!(v >= 0.0f && v <= 255.0f) || v != floor(v))
+        if (!(v >= 0.0f && v <=255.0f) || v != floor(v))
         {
             return false;
         }
@@ -113,7 +113,8 @@ inline vector<int> kmeans(const float* datos, int d, const vector<int>& grupo, i
             mejor[i] = min(mejor[i], (double)distancia2(vec(i), &centros[(size_t)j * d], d));
             total += mejor[i];
         }
-        if (j + 1 == b)
+    
+        if (j+ 1 == b)
         {
             break;
         }
@@ -503,7 +504,9 @@ struct SBTree
         bool esf = p.rho > 0 && !centros_esf.empty();
         int de = d + 1;
         vector<float> q_esf(esf ? de : 0);
+
         double q_n2 = esf ? imagen(q, q_esf.data()) : 0;
+
         double r2 = (double)radio_esfera * radio_esfera;
 
         priority_queue<pair<float, int>> mejores;
@@ -565,9 +568,13 @@ struct SBTree
                 break;
             }
 
-            for (int pos = nodo.inicio; pos < nodo.inicio + nodo.cantidad;pos++)
+            for (int pos = nodo.inicio; pos < nodo.inicio + nodo.cantidad; pos++)
             {
-                float dist2 = usar_u8 ? distancia2_u8(q_u8.data(), &vectores_u8[(size_t)pos * d], d) : distancia2(q, &vectores[(size_t)pos * d], d);
+                float dist2;
+                if (usar_u8) dist2 = distancia2_u8(q_u8.data(), &vectores_u8[(size_t)pos * d], d);
+                
+                else  dist2 =distancia2(q, &vectores[(size_t)pos * d], d);
+
                 if ((int)mejores.size() < k)
                 {
                     mejores.push({dist2, pos});
@@ -581,12 +588,12 @@ struct SBTree
 
                 if (esf)
                 {
-                    float cuerda2 = (float)(4.0 * r2 * r2 * dist2 / ((q_n2 + r2) * ((double)normas2[pos] + r2)));
+                    float cuerda2 = (float)(4.0 * r2 *r2 * dist2 / ((q_n2 + r2) * ((double)normas2[pos] + r2)));
                     if ((int)esfericos.size() < k)
                     {
                         esfericos.push(cuerda2);
                     }
-                    else if (cuerda2 < esfericos.top())
+                    else if (cuerda2 <esfericos.top())
                     {
                         esfericos.pop();
                         esfericos.push(cuerda2);
@@ -596,7 +603,7 @@ struct SBTree
             est.hojas_visitadas++;
         }
 
-        vector<int> resultado(mejores.size());
+        vector<int> resultado(mejores.size() );
         if (distancias)
         {
             distancias->resize(mejores.size());
@@ -611,7 +618,7 @@ struct SBTree
             resultado[i] = ids[mejores.top().second];
             mejores.pop();
         }
-        
+
         return resultado;
     }
 };
